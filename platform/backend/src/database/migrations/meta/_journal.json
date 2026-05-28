@@ -1807,6 +1807,13 @@
       "when": 1779957730121,
       "tag": "0257_stale_starfox",
       "breakpoints": true
+    },
+    {
+      "idx": 258,
+      "version": "7",
+      "when": 1779986655227,
+      "tag": "0258_giant_dark_beast",
+      "breakpoints": true
     }
   ]
 }

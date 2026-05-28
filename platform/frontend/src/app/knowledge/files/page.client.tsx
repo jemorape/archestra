@@ -20,7 +20,7 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { useCallback, useRef, useState } from "react";
+import { type ReactNode, useCallback, useRef, useState } from "react";
 import { ErrorBoundary } from "@/app/_parts/error-boundary";
 import { KnowledgePageLayout } from "@/app/knowledge/_parts/knowledge-page-layout";
 import {
@@ -496,7 +496,7 @@ function FileStatusBadge({ file }: { file: KnowledgeFile }) {
         : file.processingStatus === "failed"
           ? "Failed"
           : "Queued";
-    return (
+    const badge = (
       <Badge
         variant={
           file.processingStatus === "failed" ? "destructive" : "secondary"
@@ -509,9 +509,25 @@ function FileStatusBadge({ file }: { file: KnowledgeFile }) {
         {label}
       </Badge>
     );
+
+    if (file.processingStatus !== "failed" || !file.processingError) {
+      return badge;
+    }
+
+    return (
+      <StatusBadgeTooltip content={file.processingError}>
+        {badge}
+      </StatusBadgeTooltip>
+    );
   }
 
-  return (
+  const embeddingLabel =
+    file.embeddingStatus === "completed"
+      ? "Indexed"
+      : file.embeddingStatus === "failed"
+        ? "Failed"
+        : file.embeddingStatus;
+  const badge = (
     <Badge
       variant={file.embeddingStatus === "failed" ? "destructive" : "secondary"}
       className="text-xs"
@@ -519,9 +535,54 @@ function FileStatusBadge({ file }: { file: KnowledgeFile }) {
       {file.embeddingStatus === "processing" && (
         <Loader2 className="h-3 w-3 animate-spin" />
       )}
-      {file.embeddingStatus === "completed" ? "Indexed" : file.embeddingStatus}
+      {embeddingLabel}
     </Badge>
   );
+
+  const embeddingError = getEmbeddingErrorMessage(file.embeddingError);
+  if (file.embeddingStatus !== "failed" || !embeddingError) {
+    return badge;
+  }
+
+  return (
+    <StatusBadgeTooltip content={embeddingError}>{badge}</StatusBadgeTooltip>
+  );
+}
+
+function StatusBadgeTooltip({
+  children,
+  content,
+}: {
+  children: ReactNode;
+  content: string;
+}) {
+  return (
+    <TooltipProvider>
+      <Tooltip>
+        <TooltipTrigger asChild>{children}</TooltipTrigger>
+        <TooltipContent>{content}</TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  );
+}
+
+function getEmbeddingErrorMessage(error: KnowledgeFile["embeddingError"]) {
+  switch (error) {
+    case "rate_limit":
+      return "The embedding provider rate limit was reached. Try again later.";
+    case "api_key_error":
+      return "The embedding provider rejected the configured API key or permissions.";
+    case "model_not_found":
+      return "The configured embedding model was not found by the provider.";
+    case "api_server_error":
+      return "The embedding provider returned a server error. Try again later.";
+    case "dimensions_mismatch":
+      return "The embedding dimensions do not match the vector database configuration.";
+    case "unknown_failure":
+      return "Embedding failed for an unknown reason. Check backend logs for details.";
+    default:
+      return null;
+  }
 }
 
 function VisibilityBadge({ file }: { file: KnowledgeFile }) {

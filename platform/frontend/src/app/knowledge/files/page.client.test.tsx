@@ -1,6 +1,30 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+const knowledgeFilesMock = vi.hoisted(() => ({
+  files: [] as Array<Record<string, unknown>>,
+}));
+
+function createKnowledgeFile(overrides: Record<string, unknown> = {}) {
+  return {
+    id: "file-1",
+    connectorId: "connector-1",
+    originalName: "runbook.md",
+    mimeType: "text/markdown",
+    fileSize: 42,
+    contentHash: "hash",
+    createdAt: new Date("2026-01-01T00:00:00Z").toISOString(),
+    processingStatus: "completed",
+    processingError: null,
+    embeddingStatus: "completed",
+    embeddingError: null,
+    visibility: "personal",
+    teamIds: [],
+    assignedAgents: [{ id: "agent-1", name: "Support", agentType: "agent" }],
+    ...overrides,
+  };
+}
 
 beforeAll(() => {
   globalThis.ResizeObserver = class ResizeObserver {
@@ -40,29 +64,11 @@ vi.mock("@/lib/knowledge/knowledge-files.query", () => ({
   useDeleteKnowledgeFile: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useKnowledgeFilesPaginated: () => ({
     data: {
-      data: [
-        {
-          id: "file-1",
-          connectorId: "connector-1",
-          originalName: "runbook.md",
-          mimeType: "text/markdown",
-          fileSize: 42,
-          contentHash: "hash",
-          createdAt: new Date("2026-01-01T00:00:00Z").toISOString(),
-          processingStatus: "completed",
-          processingError: null,
-          embeddingStatus: "completed",
-          visibility: "personal",
-          teamIds: [],
-          assignedAgents: [
-            { id: "agent-1", name: "Support", agentType: "agent" },
-          ],
-        },
-      ],
+      data: knowledgeFilesMock.files,
       pagination: {
         currentPage: 1,
         limit: 20,
-        total: 1,
+        total: knowledgeFilesMock.files.length,
         totalPages: 1,
         hasNext: false,
         hasPrev: false,
@@ -94,6 +100,10 @@ vi.mock("@/lib/auth/auth.query", () => ({
 import KnowledgeFilesPage from "./page.client";
 
 describe("KnowledgeFilesPage", () => {
+  beforeEach(() => {
+    knowledgeFilesMock.files = [createKnowledgeFile()];
+  });
+
   it("renders uploaded files with their assigned agents", () => {
     render(<KnowledgeFilesPage />);
 
@@ -114,6 +124,28 @@ describe("KnowledgeFilesPage", () => {
     expect(
       screen.getByRole("button", { name: "Download" }),
     ).toBeInTheDocument();
+  });
+
+  it("shows a readable tooltip when embedding fails", async () => {
+    const user = userEvent.setup();
+    knowledgeFilesMock.files = [
+      createKnowledgeFile({
+        id: "file-2",
+        originalName: "broken.pdf",
+        embeddingStatus: "failed",
+        embeddingError: "api_key_error",
+      }),
+    ];
+
+    render(<KnowledgeFilesPage />);
+
+    await user.hover(screen.getByText("Failed"));
+
+    expect(
+      await screen.findAllByText(
+        "The embedding provider rejected the configured API key or permissions.",
+      ),
+    ).not.toHaveLength(0);
   });
 
   it("opens the upload dialog from the create button", async () => {
